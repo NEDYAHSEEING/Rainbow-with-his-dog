@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>吉娃娃生存概率模拟器 · 润宝篇</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+          },
+          keyframes: {
+            floatSoft: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-4px)' },
+            },
+            earWiggle: {
+              '0%, 100%': { transform: 'rotate(0deg)' },
+              '25%': { transform: 'rotate(-7deg)' },
+              '75%': { transform: 'rotate(7deg)' },
+            },
+            cardPop: {
+              '0%': { opacity: '0', transform: 'translateY(8px) scale(0.97)' },
+              '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+            },
+            gentlePulse: {
+              '0%, 100%': { opacity: '1' },
+              '50%': { opacity: '0.78' },
+            },
+          },
+          animation: {
+            floatSoft: 'floatSoft 2.8s ease-in-out infinite',
+            earWiggle: 'earWiggle 1.7s ease-in-out infinite',
+            cardPop: 'cardPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            gentlePulse: 'gentlePulse 1.9s ease-in-out infinite',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 暖阳治愈系可爱风手机竖屏样式 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #fff8ea;
+      color: #3a2718;
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="flex justify-center bg-[#fff8ea] text-[#3a2718] antialiased selection:bg-amber-300/50">
+  <!-- 暖阳柔和光晕背景 -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[460px] h-[260px] rounded-full bg-amber-300/30 blur-3xl"></div>
+    <div class="absolute bottom-14 right-1/4 w-[320px] h-[240px] rounded-full bg-orange-200/45 blur-3xl"></div>
+    <div class="absolute top-1/3 left-1/4 w-[260px] h-[220px] rounded-full bg-emerald-200/30 blur-3xl"></div>
+  </div>
+
+  <!-- 手机竖屏主容器（暖色奶油卡片风） -->
+  <div class="relative z-10 flex min-h-screen w-full max-w-[430px] flex-col border-x border-amber-200/80 bg-[#fffdf7] shadow-[0_12px_45px_rgba(180,115,45,0.14)]">
+    <!-- 顶部栏 -->
+    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-amber-200/80 bg-[#fffaf0]/95 px-4 py-3 backdrop-blur-md">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-2xl bg-amber-200/75 text-lg shadow-sm ring-1 ring-amber-300">🐾</span>
+        <div>
+          <h1 class="text-sm font-black tracking-tight text-[#3a2718] leading-none">
+            吉娃娃生存概率模拟器
+          </h1>
+          <p class="mt-0.5 text-[11px] font-semibold text-amber-800/75">
+            润宝的暖阳养狗日常 · 邻里奇遇版
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          id="copy-relay-btn"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-amber-300/55 px-3 py-1.5 text-xs font-extrabold text-[#4a2808] shadow-sm transition hover:bg-amber-300/80 active:scale-95"
+        >
+          <span>复制接龙</span>
+        </button>
+        <button
+          id="restart-btn"
+          type="button"
+          class="inline-flex items-center justify-center rounded-full border border-amber-300/80 bg-white px-2.5 py-1.5 text-xs font-bold text-[#6b4423] shadow-sm transition hover:bg-amber-100 active:scale-95"
+          title="重新开始（清空本地存档）"
+        >
+          重开
+        </button>
+      </div>
+    </header>
+
+    <!-- 浮动提示 Toast -->
+    <div id="toast-box" class="pointer-events-none fixed left-1/2 top-16 z-50 hidden -translate-x-1/2 rounded-2xl border border-amber-300 bg-[#fff5dc]/95 px-4 py-2.5 text-xs font-extrabold text-[#4b2b0c] shadow-xl transition-all">
+      <span id="toast-text">已复制润宝今日战报与接龙模板</span>
+    </div>
+
+    <!-- 主滚动区 -->
+    <main class="flex-1 space-y-3.5 px-4 pb-28 pt-3.5">
+      <!-- 1. 可爱暖色双角色舞台：润宝 + 紫笼棕白小吉娃娃 -->
+      <section class="relative overflow-hidden rounded-3xl border border-amber-200/90 bg-gradient-to-b from-[#fff2cc] via-[#fff8e6] to-[#fffdf8] p-4 shadow-md">
+        <!-- 顶部天数、狗粮币与破产状态 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-white/90 px-3 py-1 text-xs font-extrabold text-[#4b2e13] shadow-sm tabular-nums">
+            <span>☀️</span>
+            <span id="day-badge">第 1 天</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div id="coin-pill" class="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-amber-300/50 px-3 py-1 text-xs font-black text-[#593005] shadow-sm tabular-nums">
+              <span>🦴</span>
+              <span id="coin-value">120 狗粮币</span>
+            </div>
+            <div id="bankrupt-badge" class="hidden rounded-full border border-rose-300 bg-rose-100 px-2.5 py-1 text-[11px] font-black text-rose-700">
+              吃土破产中
+            </div>
+          </div>
+        </div>
+
+        <!-- 可爱气泡提示条 -->
+        <div id="bubble-tip" class="mt-2.5 rounded-2xl border border-amber-200/90 bg-white/90 px-3 py-2 text-[11px] font-bold text-[#4e3218] shadow-sm">
+          💬 <span id="bubble-text">润宝：阳光正好，刚把小吉娃娃安顿好，今天也会遇到什么怪邻居呢？</span>
+        </div>
+
+        <!-- SVG 角色舞台：左侧暖色可爱版润宝，右侧紫格笼中小吉娃娃 -->
+        <div class="mt-3 grid grid-cols-12 items-center gap-2 rounded-2xl border border-amber-200/80 bg-[#fffaf0]/90 p-2.5 shadow-inner">
+          <!-- 润宝形象 -->
+          <div class="col-span-5 flex flex-col items-center">
+            <div class="relative h-28 w-28 animate-floatSoft">
+              <svg viewBox="0 0 140 140" class="h-full w-full drop-shadow-sm" aria-label="暖色可爱版润宝插画">
+                <circle cx="70" cy="72" r="56" fill="#fde68a" stroke="#f59e0b" stroke-width="1.5" opacity="0.55" />
+                <!-- 暖色夹克与内搭 -->
+                <path d="M28 126 C30 98, 46 88, 70 88 C94 88, 110 98, 112 126 Z" fill="#4338ca" stroke="#312e81" stroke-width="2" />
+                <path d="M54 90 L70 115 L86 90 Z" fill="#fffbeb" />
+                <!-- 脖子与圆脸 -->
+                <rect x="61" y="75" width="18" height="15" rx="7" fill="#fbd3b4" />
+                <ellipse cx="70" cy="56" rx="25" ry="23" fill="#ffdec2" stroke="#e5a97c" stroke-width="1.5" />
+                <!-- 甜甜腮红 -->
+                <ellipse cx="51" cy="61" rx="5" ry="2.8" fill="#fb7185" opacity="0.55" />
+                <ellipse cx="89" cy="61" rx="5" ry="2.8" fill="#fb7185" opacity="0.55" />
+                <!-- 眉毛与大眼睛 -->
+                <path d="M51 50 Q56 47 61 50" fill="none" stroke="#451a03" stroke-width="2.4" stroke-linecap="round" />
+                <path d="M79 50 Q84 47 89 50" fill="none" stroke="#451a03" stroke-width="2.4" stroke-linecap="round" />
+                <circle cx="57" cy="56" r="3.7" fill="#291509" />
+                <circle cx="83" cy="56" r="3.7" fill="#291509" />
+                <circle cx="58.4" cy="54.5" r="1.4" fill="#ffffff" />
+                <circle cx="84.4" cy="54.5" r="1.4" fill="#ffffff" />
+                <!-- 润宝嘴型 -->
+                <path id="runbao-mouth" d="M64 68 Q70 74 76 68" fill="none" stroke="#7c2d12" stroke-width="2.3" stroke-linecap="round" />
+                <!-- 蓬松短发 -->
+                <path d="M44 54 C42 30, 60 21, 74 23 C92 24, 99 36, 96 54 C91 42, 82 38, 70 38 C58 38, 50 43, 44 54 Z" fill="#3b2618" />
+                <path d="M67 24 C71 32, 69 39, 64 44" fill="none" stroke="#784f32" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mt-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#5c3510]">
+              润宝
+            </span>
+          </div>
+
+          <!-- 中间互动状态 -->
+          <div class="col-span-2 flex flex-col items-center justify-center text-center">
+            <span id="dog-mood-emoji" class="text-2xl animate-earWiggle">🐶</span>
+            <span id="dog-mood-text" class="mt-1 text-[10px] font-extrabold leading-tight text-[#6b4423]">
+              乖巧<br/>观察中
+            </span>
+          </div>
+
+          <!-- 笼中棕白小吉娃娃 -->
+          <div class="col-span-5 flex flex-col items-center">
+            <div class="relative h-28 w-28">
+              <svg viewBox="0 0 140 140" class="h-full w-full drop-shadow-sm" aria-label="紫笼棕白小吉娃娃插画">
+                <rect x="14" y="16" width="112" height="108" rx="18" fill="#fff3e0" />
+                <path d="M24 94 L116 94 L120 116 L20 116 Z" fill="#fb923c" opacity="0.88" />
+                <ellipse cx="72" cy="84" rx="22" ry="15" fill="#fffdf9" />
+                <path d="M58 74 C66 68, 84 70, 90 80 C84 87, 68 87, 58 74 Z" fill="#c96a22" />
+                <!-- 大耳朵 -->
+                <path d="M46 66 L30 41 L56 54 Z" fill="#c96a22" stroke="#7c2d12" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M84 54 L108 39 L94 65 Z" fill="#c96a22" stroke="#7c2d12" stroke-width="1.5" stroke-linejoin="round" />
+                <circle cx="68" cy="66" r="18" fill="#fffdf9" />
+                <path d="M52 62 C52 50, 84 50, 84 62 C80 57, 74 56, 71 63 C69 56, 57 57, 52 62 Z" fill="#c96a22" />
+                <circle cx="61" cy="67" r="3.4" fill="#27170d" />
+                <circle cx="76" cy="67" r="3.4" fill="#27170d" />
+                <circle cx="62.1" cy="65.7" r="1.1" fill="#ffffff" />
+                <circle cx="77.1" cy="65.7" r="1.1" fill="#ffffff" />
+                <ellipse cx="68.5" cy="72" rx="3" ry="2.2" fill="#27170d" />
+                <path id="dog-mouth" d="M65 75 Q68.5 78.5 72 75" fill="none" stroke="#451a03" stroke-width="1.7" stroke-linecap="round" />
+                <!-- 紫色笼栏 -->
+                <rect x="14" y="16" width="112" height="108" rx="18" fill="none" stroke="#a855f7" stroke-width="4" />
+                <line x1="36" y1="16" x2="36" y2="124" stroke="#c084fc" stroke-width="2" opacity="0.85" />
+                <line x1="58" y1="16" x2="58" y2="124" stroke="#c084fc" stroke-width="2" opacity="0.85" />
+                <line x1="82" y1="16" x2="82" y2="124" stroke="#c084fc" stroke-width="2" opacity="0.85" />
+                <line x1="104" y1="16" x2="104" y2="124" stroke="#c084fc" stroke-width="2" opacity="0.85" />
+                <line x1="14" y1="45" x2="126" y2="45" stroke="#a855f7" stroke-width="1.8" opacity="0.65" />
+                <line x1="14" y1="75" x2="126" y2="75" stroke="#a855f7" stroke-width="1.8" opacity="0.65" />
+                <line x1="14" y1="102" x2="126" y2="102" stroke="#a855f7" stroke-width="1.8" opacity="0.65" />
+              </svg>
+            </div>
+            <span class="mt-1 rounded-full border border-purple-300 bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
+              小吉娃娃
+            </span>
+          </div>
+        </div>
+
+        <!-- 2. 存活概率进度条 -->
+        <div class="mt-3.5 rounded-2xl border border-amber-200/85 bg-white p-3.5 shadow-sm">
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-extrabold text-[#573719]">小吉娃娃存活概率</span>
+            <div class="flex items-baseline gap-1.5">
+              <span id="survival-pct" class="text-3xl font-black text-emerald-600 tabular-nums">65%</span>
+              <span id="today-delta-badge" class="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-extrabold text-[#6b4423] tabular-nums">
+                今日 ±0%
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-2 h-3.5 w-full overflow-hidden rounded-full bg-amber-100 p-0.5 ring-1 ring-amber-200">
+            <div
+              id="survival-bar"
+              class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-400 transition-all duration-300 ease-out animate-gentlePulse"
+              style="width: 65%;"
+            ></div>
+          </div>
+
+          <div class="mt-2 flex items-center justify-between text-[11px] font-medium text-[#7c5836]">
+            <span id="status-line">状态平稳：润宝和幼犬正在愉快磨合</span>
+            <span id="action-count-label" class="font-extrabold text-amber-800 tabular-nums">今日行动: 0 / 2</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 今日情境旁白 + 行为与随机事件反馈 -->
+      <section class="rounded-2xl border border-amber-200/90 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="scene-tag" class="rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#663d14]">
+            初来乍到
+          </span>
+          <span class="text-[11px] font-medium text-[#8a6543]">每天可挑 2 项行为</span>
+        </div>
+        <p id="scene-text" class="mt-2 text-xs leading-relaxed text-[#462c15] sm:text-[13px]">
+          润宝刚把这只巴掌大的棕白小吉娃娃接回家，它缩在紫色笼子的红垫子上发抖。今天润宝准备怎么照顾它？
+        </p>
+
+        <!-- 行为反馈 -->
+        <div id="feedback-box" class="mt-3 hidden rounded-xl border border-amber-200 bg-[#fff9eb] px-3 py-2.5 text-xs leading-relaxed text-[#462c15] animate-cardPop">
+          <span id="feedback-tag" class="mr-1.5 inline-block rounded px-1.5 py-0.5 font-extrabold"></span>
+          <span id="feedback-msg"></span>
+        </div>
+
+        <!-- 随机事件卡片（奖励 / 惩罚 + 角色人设） -->
+        <div id="random-event-box" class="mt-2.5 hidden rounded-xl border px-3 py-2.5 text-xs leading-relaxed animate-cardPop">
+          <div class="flex items-center justify-between gap-2">
+            <span id="random-event-badge" class="rounded px-1.5 py-0.5 text-[10px] font-black"></span>
+            <span id="random-event-impact" class="text-[11px] font-extrabold tabular-nums"></span>
+          </div>
+          <p id="random-event-msg" class="mt-1 text-xs font-semibold text-[#3a2718]"></p>
+        </div>
+      </section>
+
+      <!-- 4. 今日行为抉择 -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-black uppercase tracking-wider text-[#663d14]">
+            润宝今日行为抉择
+          </h2>
+          <span id="choice-status-hint" class="text-[11px] font-medium text-[#8a6543]">点击卡片立即生效</span>
+        </div>
+        <div id="choices-list" class="space-y-2.5">
+          <!-- 动态渲染行为选项 -->
+        </div>
+      </section>
+
+      <!-- 5. 润宝养狗日记 -->
+      <section class="rounded-2xl border border-amber-200/90 bg-[#fffaf0] p-3.5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-[#4e3015]">润宝养狗日记</span>
+          <span id="diary-total" class="text-[11px] font-semibold text-[#8a6543] tabular-nums">0 条</span>
+        </div>
+        <div id="diary-list" class="mt-2 space-y-1.5 text-xs text-[#54361b]">
+          <p class="py-2 text-center text-[11px] text-[#9b7857]">
+            帮润宝挑一个行动，养狗日记就会开始记录啦。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部固定结算按钮 -->
+    <footer class="fixed bottom-0 z-30 w-full max-w-[430px] border-t border-amber-200/90 bg-[#fffaf0]/95 px-4 py-3 backdrop-blur-md">
+      <button
+        id="settle-night-btn"
+        type="button"
+        class="w-full rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 px-4 py-3.5 text-sm font-black text-[#3b1d04] shadow-md shadow-amber-400/30 transition hover:brightness-105 active:scale-[0.99]"
+      >
+        🌙 睡前存活检定（进入第 2 天）
+      </button>
+    </footer>
+  </div>
+
+  <!-- 6. 睡前检定结果弹窗 -->
+  <div id="night-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#3a2718]/45 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-[380px] rounded-3xl border border-amber-200 bg-[#fffdf7] p-5 shadow-2xl animate-cardPop">
+      <div class="flex items-center justify-between">
+        <span id="night-modal-day" class="rounded-full border border-amber-200 bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-bold text-[#5d3916]">
+          第 1 天 · 睡前检定
+        </span>
+        <span id="night-modal-prob" class="text-xs font-black text-emerald-600 tabular-nums">
+          存活率 65%
+        </span>
+      </div>
+
+      <div class="mt-4 text-center">
+        <div id="night-modal-emoji" class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300 bg-amber-100 text-4xl shadow-sm">
+          🐶
+        </div>
+        <h3 id="night-modal-title" class="mt-3 text-lg font-black text-[#3a2718]">
+          平安度过今晚！
+        </h3>
+        <p id="night-modal-desc" class="mt-2 text-xs leading-relaxed text-[#5c3c1e]">
+          小吉娃娃在笼子里打了个小呼噜，润宝也安心睡着了。
+        </p>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-amber-200 bg-[#fff7e3] p-3 text-xs space-y-1.5 tabular-nums">
+        <div class="flex justify-between">
+          <span class="text-[#7c5836]">检定掷骰（0~100）</span>
+          <span id="night-modal-roll" class="font-bold text-[#3a2718]">--</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#7c5836]">存活线要求</span>
+          <span id="night-modal-need" class="font-extrabold text-emerald-700">--</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#7c5836]">当前狗粮币</span>
+          <span id="night-modal-coins" class="font-extrabold text-amber-800">--</span>
+        </div>
+      </div>
+
+      <div class="mt-5 flex gap-2.5">
+        <button
+          id="night-modal-copy-btn"
+          type="button"
+          class="flex-1 rounded-xl border border-amber-400/70 bg-amber-200/60 py-3 text-xs font-extrabold text-[#4a2808] transition hover:bg-amber-300/70 active:scale-95"
+        >
+          复制接龙
+        </button>
+        <button
+          id="night-modal-next-btn"
+          type="button"
+          class="flex-[1.6] rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 py-3 text-xs font-black text-[#3b1d04] shadow-md transition hover:brightness-105 active:scale-[0.99]"
+        >
+          进入下一天
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. 零部署微信群战报 / 接龙模板弹窗 -->
+  <div id="relay-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#3a2718]/45 p-4 backdrop-blur-xs">
+    <div class="w-full max-w-[390px] rounded-3xl border border-amber-200 bg-[#fffdf7] p-5 shadow-2xl animate-cardPop">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-black text-[#663d14]">
+          💬 微信群零部署战报 / 接龙小抄
+        </span>
+        <button id="close-relay-btn" type="button" class="rounded-lg px-2 py-1 text-xs font-bold text-[#7c5836] hover:bg-amber-100 hover:text-[#3a2718]">
+          关闭
+        </button>
+      </div>
+      <p class="mt-1 text-[11px] text-[#7c5836]">
+        直接复制到微信群发出去，让群友一起帮润宝做决定！
+      </p>
+
+      <pre id="relay-preview-text" class="no-scrollbar mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-amber-200 bg-[#fff8e8] p-3 text-[11px] leading-relaxed text-[#462c15]"></pre>
+
+      <button
+        id="confirm-copy-relay-btn"
+        type="button"
+        class="mt-4 w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 py-3 text-xs font-black text-[#3b1d04] shadow-md transition hover:brightness-105 active:scale-[0.99]"
+      >
+        一键复制去微信群发接龙
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 吉娃娃生存概率模拟器 · 润宝篇（暖色可爱七人组事件版）
+     * 随机事件专属角色人设：
+     * - 流氓：G光头
+     * - 辣妹：陈错
+     * - 健身达人：慢拖车
+     * - 日本财阀：吉田茂
+     * - 贵妇：包包
+     * - 算命先生：老皮
+     * - 胶佬：兜
+     */
+    (function () {
+      const STORAGE_KEY = 'runbao_chihuahua_sim_warm_v3';
+      const INITIAL_COINS = 120;
+      const INITIAL_PROB = 65;
+      const MAX_ACTIONS = 2;
+
+      const SCENES = [
+        {
+          tag: '初来乍到',
+          text: '润宝刚把这只巴掌大的棕白小吉娃娃接回家，它缩在紫色笼子的红垫子上发抖。今天润宝准备怎么照顾它？',
+        },
+        {
+          tag: '午后闹腾',
+          text: '暖阳照进屋里，小吉娃娃扒着紫色笼门哼唧，好像饿了又像想出来撒欢。润宝打算先怎么安排？',
+        },
+        {
+          tag: '干饭时间',
+          text: '润宝刚拆开外卖和狗粮袋，小吉娃娃睁着圆溜溜的大眼睛盯得一眨不眨。',
+        },
+        {
+          tag: '出门透风',
+          text: '楼下广场有几只大狗路过，小吉娃娃在笼子里小声汪了一声，奶凶奶凶的。',
+        },
+        {
+          tag: '夜晚降温',
+          text: '夜里气温有点凉，小吉娃娃把鼻子埋在棕白毛毛里打了个小喷嚏。',
+        },
+      ];
+
+      const ACTIONS = [
+        {
+          id: 'warm_bed',
+          title: '给小狗铺柔软保暖垫 + 温水',
+          desc: '贴心保暖补水，存活率稳步上升。',
+          category: 'safe',
+          badge: '稳健护狗',
+          probDelta: 12,
+          coinDelta: -25,
+          requiresCoins: true,
+          feedback: '润宝细心铺好暖垫换上温水，小吉娃娃踩上去转两圈就趴下了。',
+        },
+        {
+          id: 'nutrition_can',
+          title: '开一罐幼犬营养罐头好好补补',
+          desc: '营养拉满，存活率大幅提升，但要花点狗粮币。',
+          category: 'safe',
+          badge: '豪华加餐',
+          probDelta: 16,
+          coinDelta: -40,
+          requiresCoins: true,
+          feedback: '小吉娃娃吃得小嘴亮晶晶，精神头瞬间好了许多！',
+        },
+        {
+          id: 'thrift_pat',
+          title: '不花钱，润宝亲自陪玩 + 轻声哄睡',
+          desc: '零成本陪伴，小幅提升存活率还能攒下狗粮币。',
+          category: 'economy',
+          badge: '省钱温馨',
+          probDelta: 7,
+          coinDelta: 10,
+          requiresCoins: false,
+          feedback: '润宝蹲在笼边轻声哼歌，小吉娃娃歪着大耳朵听得入迷。',
+        },
+        {
+          id: 'leftover_rice',
+          title: '抠门省钱：用白水煮点剩菜拌狗粮',
+          desc: '省下狗粮币，但营养和适口性一般，存活率微降。',
+          category: 'economy',
+          badge: '抠门省钱',
+          probDelta: -6,
+          coinDelta: 25,
+          requiresCoins: false,
+          feedback: '润宝算盘打得啪啪响，省了笔狗粮币，小吉娃娃闻了闻略显犹豫。',
+        },
+        {
+          id: 'spicy_snack',
+          title: '嘴馋投喂一口重口麻辣小零食',
+          desc: '幼犬肠胃娇嫩，存活概率明显下滑！',
+          category: 'risky',
+          badge: '作死投喂',
+          probDelta: -18,
+          coinDelta: 0,
+          requiresCoins: false,
+          feedback: '小吉娃娃舔完直打喷嚏，润宝赶紧给它灌温水安抚。',
+        },
+        {
+          id: 'high_pose',
+          title: '单手举高高给小狗拍“霸总合照”',
+          desc: '容易吓到幼犬或手滑，存活率下降且可能摔坏东西。',
+          category: 'risky',
+          badge: '手滑危险',
+          probDelta: -15,
+          coinDelta: -15,
+          requiresCoins: false,
+          feedback: '小吉娃娃吓得小爪子乱挥，拍照时差点碰翻桌上的杯子。',
+        },
+        {
+          id: 'leap_challenge',
+          title: '赌一把：教小吉娃娃“跨栏小跳跳”',
+          desc: '高风险高回报！跳过去加存活率+赢狗粮币，失误则扣分。',
+          category: 'gamble',
+          badge: '高危豪赌',
+          isGamble: true,
+          winProb: 0.55,
+          winProbDelta: 20,
+          winCoinDelta: 30,
+          loseProbDelta: -17,
+          loseCoinDelta: -15,
+          winFeedback: '漂亮！小吉娃娃轻巧跨过小障碍，润宝开心得直夸它！',
+          loseFeedback: '小短腿没蹬稳，一头栽进软垫里，看起来有点委屈。',
+        },
+        {
+          id: 'sun_nap',
+          title: '赌一把：阳台晒太阳“血脉觉醒”',
+          desc: '高风险高回报！晒得暖洋洋加分，晒过头则容易中暑。',
+          category: 'gamble',
+          badge: '高危豪赌',
+          isGamble: true,
+          winProb: 0.55,
+          winProbDelta: 16,
+          winCoinDelta: 20,
+          loseProbDelta: -16,
+          loseCoinDelta: -10,
+          winFeedback: '暖阳晒得小吉娃娃眯起眼打呼噜，状态拉满！',
+          loseFeedback: '太阳有点晒过头，润宝赶紧把笼子挪回阴凉处补水。',
+        },
+      ];
+
+      /**
+       * 七位专属角色随机事件库（有奖有惩，贴合各自人设，润宝吃土破产时还有趣味互动）
+       * 角色名单：
+       * - 流氓：G光头
+       * - 辣妹：陈错
+       * - 健身达人：慢拖车
+       * - 日本财阀：吉田茂
+       * - 贵妇：包包
+       * - 算命先生：老皮
+       * - 胶佬：兜
+       */
+      const RANDOM_EVENTS = [
+        // 1. 流氓：G光头
+        {
+          npc: '流氓 · G光头',
+          type: 'reward',
+          badge: 'G光头罩着',
+          title: '油光锃亮的“保护费”反送礼',
+          msg: '流氓G光头摸着光头路过，瞪眼一瞧小吉娃娃这么袖珍，嘴硬说“算本大爷罩着这颗小花生”，随手塞来一叠狗粮币！',
+          bankruptMsg: '流氓G光头见润宝穷得快吃土，拍拍润宝肩膀嗤笑：“穷鬼也想养狗？拿去跑腿，算爷赏你的！”',
+          probDelta: 6,
+          coinDelta: 35,
+          bankruptCoinBonus: 15,
+        },
+        {
+          npc: '流氓 · G光头',
+          type: 'punishment',
+          badge: 'G光头吓一跳',
+          title: '大嗓门喊号吓得小狗躲笼角',
+          msg: 'G光头在门口扯着嗓子吹口哨耍帅，小吉娃娃吓得缩成一团，润宝还得陪笑打圆场交了点“惊吓费”。',
+          probDelta: -12,
+          coinDelta: -20,
+        },
+
+        // 2. 辣妹：陈错
+        {
+          npc: '辣妹 · 陈错',
+          type: 'reward',
+          badge: '陈错超飒投喂',
+          title: '酷飒辣妹甩来高级磨牙棒',
+          msg: '辣妹陈错踩着厚底靴路过，一眼看中小吉娃娃的奶凶样，直呼太可爱，顺手丢下进口磨牙零食还夸润宝有眼光。',
+          probDelta: 10,
+          coinDelta: 20,
+        },
+        {
+          npc: '辣妹 · 陈错',
+          type: 'punishment',
+          badge: '陈错时尚暴击',
+          title: '香氛太浓呛得小狗打喷嚏',
+          msg: '陈错凑近想给小吉娃娃戴迷你铆钉项圈，结果甜腻香水味太冲，小狗连打好几个喷嚏，润宝手忙脚乱通风换气。',
+          probDelta: -10,
+          coinDelta: -15,
+        },
+
+        // 3. 健身达人：慢拖车
+        {
+          npc: '健身达人 · 慢拖车',
+          type: 'reward',
+          badge: '慢拖车带练',
+          title: '慢拖车科普科学喂养与核心稳态',
+          msg: '健身达人慢拖车刚练完肩，用“深蹲护腰”的认真劲教润宝怎么托住小吉娃娃脊椎，还顺手塞了份蛋白营养粉补贴！',
+          probDelta: 14,
+          coinDelta: 15,
+        },
+        {
+          npc: '健身达人 · 慢拖车',
+          type: 'punishment',
+          badge: '慢拖车音量超标',
+          title: '摇蛋白粉壶+嘶吼打气震懵幼犬',
+          msg: '慢拖车在旁边疯狂摇晃蛋白粉杯并喊“再来一组”，金属声震得小吉娃娃耳朵直抖，润宝赶紧捂住小狗耳朵。',
+          probDelta: -11,
+          coinDelta: -10,
+        },
+
+        // 4. 日本财阀：吉田茂
+        {
+          npc: '日本财阀 · 吉田茂',
+          type: 'reward',
+          badge: '吉田茂豪掷千金',
+          title: '财阀视察：这只小狗颇具“经营潜力”',
+          msg: '日本财阀吉田茂推了推金丝眼镜，端详小吉娃娃片刻后点头：“有趣，先拨一笔专项狗粮基金作为观察投资。”',
+          bankruptMsg: '吉田茂看着吃土的润宝轻笑：“逆境中的资金链最能考验人，这笔应急资金算我借给你的。”',
+          probDelta: 8,
+          coinDelta: 55,
+          bankruptCoinBonus: 20,
+        },
+        {
+          npc: '日本财阀 · 吉田茂',
+          type: 'punishment',
+          badge: '吉田茂严苛挑刺',
+          title: '财阀按规矩扣了“仪态管理费”',
+          msg: '吉田茂皱眉指出笼子摆放不够对称，坚持按章程收取顾问咨询费，润宝肉疼掏钱，小狗也跟着委屈。',
+          probDelta: -8,
+          coinDelta: -30,
+        },
+
+        // 5. 贵妇：包包
+        {
+          npc: '贵妇 · 包包',
+          type: 'reward',
+          badge: '包包贵妇打赏',
+          title: '包包觉得小狗配得上下午茶赏赐',
+          msg: '贵妇包包拎着精致小包走过，笑盈盈夸赞小吉娃娃像颗小甜心，直接甩给润宝一笔零花钱去买好料。',
+          probDelta: 9,
+          coinDelta: 45,
+        },
+        {
+          npc: '贵妇 · 包包',
+          type: 'punishment',
+          badge: '包包娇贵挑剔',
+          title: '嫌弃笼子不够精致，顺走一块小点心',
+          msg: '贵妇包包掩嘴嫌弃这紫笼子太接地气，顺手拿走润宝准备的零食研究，留下一句“下次再议”就优雅走开。',
+          probDelta: -9,
+          coinDelta: -20,
+        },
+
+        // 6. 算命先生：老皮
+        {
+          npc: '算命先生 · 老皮',
+          type: 'reward',
+          badge: '老皮指点迷津',
+          title: '老皮掐指一算：今日宜顺毛、忌熬夜',
+          msg: '算命先生老皮摸着胡子给润宝算了一卦，叮嘱今日方位吉顺，润宝照做后小狗果然安稳不少，还白赚个卦金红包！',
+          probDelta: 13,
+          coinDelta: 15,
+        },
+        {
+          npc: '算命先生 · 老皮',
+          type: 'punishment',
+          badge: '老皮神神叨叨',
+          title: '非要给小狗起个“镇煞长名字”收卦费',
+          msg: '老皮摇头晃脑念叨了一堆玄学口诀，硬要收润宝一笔改运卦费，小吉娃娃听得晕乎乎，存活率也跟着掉了一点。',
+          probDelta: -10,
+          coinDelta: -25,
+        },
+
+        // 7. 胶佬：兜
+        {
+          npc: '胶佬 · 兜',
+          type: 'reward',
+          badge: '胶佬分件支援',
+          title: '胶佬兜帮忙加固笼扣，顺带分润零件费',
+          msg: '胶佬兜刚做完高达分件，顺手用专业手法把紫笼卡扣调得顺滑又安全，还把多余的兼职跑腿费分润给润宝。',
+          probDelta: 12,
+          coinDelta: 20,
+        },
+        {
+          npc: '胶佬 · 兜',
+          type: 'punishment',
+          badge: '胶佬水口溅飞',
+          title: '剪水口时小零件崩飞，润宝急忙护狗',
+          msg: '胶佬兜在旁边剪高达水口，一块塑料零件“嗖”地弹飞出去，润宝赶紧扑过去护住小吉娃娃，还赔了点胶水耗材钱。',
+          probDelta: -13,
+          coinDelta: -20,
+        },
+      ];
+
+      // 破产兜底零工事件（当狗粮币 < 0 时可触发）
+      const BANKRUPT_GIGS = [
+        {
+          title: '润宝去楼下当临时跑腿小哥',
+          msg: '虽然吃土破产了，润宝还是咬牙跑了两单零工，勉强凑回 35 狗粮币！',
+          coinDelta: 35,
+          probDelta: 4,
+        },
+        {
+          title: '润宝整理闲置物品回血',
+          msg: '润宝翻出几件闲置小物件回血，换来 30 狗粮币，小吉娃娃歪头看着他。',
+          coinDelta: 30,
+          probDelta: 3,
+        },
+      ];
+
+      function createFreshState() {
+        return {
+          day: 1,
+          survivalProb: INITIAL_PROB,
+          coins: INITIAL_COINS,
+          todayProbDelta: 0,
+          todayCoinDelta: 0,
+          actionsUsed: 0,
+          isAlive: true,
+          sceneIdx: 0,
+          choices: [],
+          lastFeedback: null,
+          lastRandomEvent: null,
+          diary: [],
+        };
+      }
+
+      let state = createFreshState();
+
+      const dom = {
+        dayBadge: document.getElementById('day-badge'),
+        coinValue: document.getElementById('coin-value'),
+        coinPill: document.getElementById('coin-pill'),
+        bankruptBadge: document.getElementById('bankrupt-badge'),
+        bubbleText: document.getElementById('bubble-text'),
+        runbaoMouth: document.getElementById('runbao-mouth'),
+        dogMoodEmoji: document.getElementById('dog-mood-emoji'),
+        dogMoodText: document.getElementById('dog-mood-text'),
+        dogMouth: document.getElementById('dog-mouth'),
+        survivalPct: document.getElementById('survival-pct'),
+        todayDeltaBadge: document.getElementById('today-delta-badge'),
+        survivalBar: document.getElementById('survival-bar'),
+        statusLine: document.getElementById('status-line'),
+        actionCountLabel: document.getElementById('action-count-label'),
+        sceneTag: document.getElementById('scene-tag'),
+        sceneText: document.getElementById('scene-text'),
+        feedbackBox: document.getElementById('feedback-box'),
+        feedbackTag: document.getElementById('feedback-tag'),
+        feedbackMsg: document.getElementById('feedback-msg'),
+        randomEventBox: document.getElementById('random-event-box'),
+        randomEventBadge: document.getElementById('random-event-badge'),
+        randomEventImpact: document.getElementById('random-event-impact'),
+        randomEventMsg: document.getElementById('random-event-msg'),
+        choicesList: document.getElementById('choices-list'),
+        choiceStatusHint: document.getElementById('choice-status-hint'),
+        diaryTotal: document.getElementById('diary-total'),
+        diaryList: document.getElementById('diary-list'),
+        settleNightBtn: document.getElementById('settle-night-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        copyRelayBtn: document.getElementById('copy-relay-btn'),
+        toastBox: document.getElementById('toast-box'),
+        toastText: document.getElementById('toast-text'),
+        nightModal: document.getElementById('night-modal'),
+        nightModalDay: document.getElementById('night-modal-day'),
+        nightModalProb: document.getElementById('night-modal-prob'),
+        nightModalEmoji: document.getElementById('night-modal-emoji'),
+        nightModalTitle: document.getElementById('night-modal-title'),
+        nightModalDesc: document.getElementById('night-modal-desc'),
+        nightModalRoll: document.getElementById('night-modal-roll'),
+        nightModalNeed: document.getElementById('night-modal-need'),
+        nightModalCoins: document.getElementById('night-modal-coins'),
+        nightModalCopyBtn: document.getElementById('night-modal-copy-btn'),
+        nightModalNextBtn: document.getElementById('night-modal-next-btn'),
+        relayModal: document.getElementById('relay-modal'),
+        closeRelayBtn: document.getElementById('close-relay-btn'),
+        relayPreviewText: document.getElementById('relay-preview-text'),
+        confirmCopyRelayBtn: document.getElementById('confirm-copy-relay-btn'),
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        if (toastTimer) clearTimeout(toastTimer);
+        dom.toastText.textContent = msg;
+        dom.toastBox.classList.remove('hidden');
+        toastTimer = setTimeout(() => {
+          dom.toastBox.classList.add('hidden');
+        }, 2200);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // 忽略存储限制
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.survivalProb === 'number' && typeof parsed.coins === 'number') {
+            state = Object.assign(createFreshState(), parsed);
+            return true;
+          }
+        } catch (e) {
+          // 忽略损坏存档
+        }
+        return false;
+      }
+
+      function buildDayChoices(dayNum) {
+        const safePool = ACTIONS.filter((a) => a.category === 'safe');
+        const econPool = ACTIONS.filter((a) => a.category === 'economy');
+        const riskyPool = ACTIONS.filter((a) => a.category === 'risky' || a.category === 'gamble');
+
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        let selected = [pick(safePool), pick(econPool), pick(riskyPool)];
+
+        if (state.coins < 0) {
+          const gig = BANKRUPT_GIGS[dayNum % BANKRUPT_GIGS.length];
+          selected[1] = {
+            id: `gig_${dayNum}`,
+            title: gig.title,
+            desc: '破产兜底零工！赚回狗粮币并小幅提升存活率。',
+            category: 'economy',
+            badge: '零工回血',
+            probDelta: gig.probDelta,
+            coinDelta: gig.coinDelta,
+            requiresCoins: false,
+            feedback: gig.msg,
+          };
+        }
+
+        if (dayNum % 2 === 0) {
+          selected = selected.reverse();
+        }
+
+        return selected.map((item, idx) => ({
+          ...item,
+          uid: `day${dayNum}-${idx}-${item.id}`,
+          used: false,
+          actualProbDelta: null,
+          actualCoinDelta: null,
+        }));
+      }
+
+      function startDay(dayNum, clearTodayDelta = true) {
+        state.day = dayNum;
+        state.sceneIdx = (dayNum - 1) % SCENES.length;
+        state.actionsUsed = 0;
+        if (clearTodayDelta) {
+          state.todayProbDelta = 0;
+          state.todayCoinDelta = 0;
+        }
+        state.choices = buildDayChoices(dayNum);
+        saveState();
+      }
+
+      function applyProbChange(rawDelta) {
+        const oldP = state.survivalProb;
+        const newP = Math.max(0, Math.min(100, oldP + rawDelta));
+        const diff = newP - oldP;
+        state.survivalProb = newP;
+        state.todayProbDelta += diff;
+        return diff;
+      }
+
+      function applyCoinChange(rawDelta) {
+        const wasBankrupt = state.coins < 0;
+        state.coins += rawDelta;
+        state.todayCoinDelta += rawDelta;
+        if (!wasBankrupt && state.coins < 0) {
+          state.diary.unshift({
+            day: state.day,
+            text: `💸 润宝狗粮币跌破 0（${state.coins}），进入“吃土破产中”状态！`,
+            positive: false,
+          });
+        }
+        return rawDelta;
+      }
+
+      // 触发七位角色随机事件（约 55% 概率在行动后触发，尽量避免连续重复同一角色）
+      function maybeTriggerRandomEvent() {
+        if (Math.random() > 0.55) {
+          return null;
+        }
+
+        const lastNpc = state.lastRandomEvent ? state.lastRandomEvent.npc : '';
+        const candidates = RANDOM_EVENTS.filter((ev) => ev.npc !== lastNpc);
+        const pool = candidates.length > 0 ? candidates : RANDOM_EVENTS;
+        const ev = pool[Math.floor(Math.random() * pool.length)];
+
+        const isBankruptNow = state.coins < 0;
+        const useBankruptVersion = isBankruptNow && ev.type === 'reward' && ev.bankruptMsg;
+        const finalCoinRaw = ev.coinDelta + (useBankruptVersion ? (ev.bankruptCoinBonus || 0) : 0);
+        const finalMsg = useBankruptVersion ? ev.bankruptMsg : ev.msg;
+
+        const pDiff = applyProbChange(ev.probDelta);
+        const cDiff = applyCoinChange(finalCoinRaw);
+
+        const parts = [];
+        if (pDiff !== 0) parts.push(`存活率 ${pDiff > 0 ? '+' : ''}${pDiff}%`);
+        if (cDiff !== 0) parts.push(`狗粮币 ${cDiff > 0 ? '+' : ''}${cDiff}`);
+
+        const result = {
+          npc: ev.npc,
+          type: ev.type,
+          badge: `${ev.npc} · ${ev.badge}`,
+          title: ev.title,
+          msg: `${ev.title}：${finalMsg}`,
+          impactText: parts.length ? parts.join(' · ') : '气氛融洽',
+        };
+
+        state.lastRandomEvent = result;
+        state.diary.unshift({
+          day: state.day,
+          text: `🎭【${ev.npc}】${ev.title}（${result.impactText}）`,
+          positive: ev.type === 'reward' || pDiff >= 0,
+        });
+        return result;
+      }
+
+      function handleActionClick(uid) {
+        if (!state.isAlive) {
+          showToast('本轮已结束，点击右上角「重开」开始新局');
+          return;
+        }
+        if (state.actionsUsed >= MAX_ACTIONS) {
+          showToast('润宝今天已经行动 2 次啦，点击底部「睡前存活检定」');
+          return;
+        }
+
+        const choice = state.choices.find((c) => c.uid === uid);
+        if (!choice || choice.used) return;
+
+        if (choice.requiresCoins && state.coins < 0) {
+          showToast('润宝现在吃土破产中，买不起这个啦，选免费或回血项吧！');
+          return;
+        }
+
+        let pRaw = choice.probDelta;
+        let cRaw = choice.coinDelta;
+        let msg = choice.feedback;
+
+        if (choice.isGamble) {
+          const hit = Math.random() < (choice.winProb || 0.55);
+          pRaw = hit ? choice.winProbDelta : choice.loseProbDelta;
+          cRaw = hit ? choice.winCoinDelta : choice.loseCoinDelta;
+          msg = hit ? choice.winFeedback : choice.loseFeedback;
+        }
+
+        const pApplied = applyProbChange(pRaw);
+        const cApplied = applyCoinChange(cRaw);
+
+        choice.used = true;
+        choice.actualProbDelta = pApplied;
+        choice.actualCoinDelta = cApplied;
+        state.actionsUsed += 1;
+
+        const summaryParts = [];
+        if (pApplied !== 0) summaryParts.push(`存活率 ${pApplied > 0 ? '+' : ''}${pApplied}%`);
+        if (cApplied !== 0) summaryParts.push(`狗粮币 ${cApplied > 0 ? '+' : ''}${cApplied}`);
+
+        state.lastFeedback = {
+          positive: pApplied >= 0 && cApplied >= -25,
+          badge: `${choice.badge}（${summaryParts.join('，') || '无变动'}）`,
+          text: msg,
+        };
+
+        state.diary.unshift({
+          day: state.day,
+          text: `${choice.title} → ${summaryParts.join('，') || '状态平稳'}`,
+          positive: pApplied >= 0,
+        });
+
+        maybeTriggerRandomEvent();
+
+        if (state.diary.length > 18) {
+          state.diary.length = 18;
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      function handleNightSettle() {
+        if (!state.isAlive) {
+          resetGame();
+          return;
+        }
+
+        const prob = state.survivalProb;
+        const roll = Number((Math.random() * 100).toFixed(1));
+        const passed = prob >= 100 ? true : prob <= 0 ? false : roll < prob;
+
+        dom.nightModalDay.textContent = `第 ${state.day} 天 · 睡前存活检定`;
+        dom.nightModalProb.textContent = `存活率 ${prob}%`;
+        dom.nightModalRoll.textContent = `${roll} / 100`;
+        dom.nightModalNeed.textContent = `需 < ${prob}%`;
+        dom.nightModalCoins.textContent = `${state.coins} 狗粮币`;
+
+        if (passed) {
+          const nextDay = state.day + 1;
+          if (state.coins < 0) {
+            state.survivalProb = Math.min(100, state.survivalProb + 3);
+            dom.nightModalDesc.textContent = `虽然润宝现在还在吃土（${state.coins} 狗粮币），但小吉娃娃依偎在笼边没嫌弃他，平安迎来了第 ${nextDay} 天！`;
+          } else {
+            dom.nightModalDesc.textContent = `小吉娃娃在紫色笼子里睡得香甜，润宝也顺利度过了第 ${state.day} 天！`;
+          }
+
+          dom.nightModalEmoji.textContent = '🐶';
+          dom.nightModalTitle.textContent = `第 ${state.day} 天平安过夜！`;
+          dom.nightModalNextBtn.textContent = `进入第 ${nextDay} 天`;
+
+          state.diary.unshift({
+            day: state.day,
+            text: `🌙 睡前检定通过（${roll} < ${prob}%），顺利进入第 ${nextDay} 天。`,
+            positive: true,
+          });
+
+          startDay(nextDay, true);
+        } else {
+          state.isAlive = false;
+          dom.nightModalEmoji.textContent = '😿';
+          dom.nightModalTitle.textContent = '存活检定未通过…';
+          dom.nightModalDesc.textContent = `第 ${state.day} 天深夜，小吉娃娃因为状态欠佳没能挺过去。润宝红着眼眶守在笼边，下次一定更用心照顾它！`;
+          dom.nightModalNextBtn.textContent = '重新开始（第 1 天）';
+
+          state.diary.unshift({
+            day: state.day,
+            text: `💔 第 ${state.day} 天睡前检定未通过（${roll} ≥ ${prob}%），本局结束。`,
+            positive: false,
+          });
+          saveState();
+        }
+
+        renderAll();
+        dom.nightModal.classList.remove('hidden');
+        dom.nightModal.classList.add('flex');
+      }
+
+      function resetGame() {
+        localStorage.removeItem(STORAGE_KEY);
+        state = createFreshState();
+        startDay(1, true);
+        renderAll();
+        showToast('已重置！润宝与小吉娃娃回到第 1 天');
+      }
+
+      function buildRelayTemplate() {
+        const pSign = state.todayProbDelta > 0 ? `+${state.todayProbDelta}%` : `${state.todayProbDelta}%`;
+        const cSign = state.todayCoinDelta > 0 ? `+${state.todayCoinDelta}` : `${state.todayCoinDelta}`;
+        const bankruptTag = state.coins < 0 ? '【吃土破产中】' : '';
+        const scene = SCENES[state.sceneIdx] || SCENES[0];
+
+        const optionLines = state.choices
+          .map((c, idx) => {
+            const pText = c.isGamble
+              ? `存活率 ${c.winProbDelta > 0 ? '+' : ''}${c.winProbDelta}%/${c.loseProbDelta}%`
+              : `存活率 ${c.probDelta > 0 ? '+' : ''}${c.probDelta}%`;
+            const cText = c.isGamble
+              ? `狗粮币 ${c.winCoinDelta >= 0 ? '+' : ''}${c.winCoinDelta}/${c.loseCoinDelta}`
+              : `狗粮币 ${c.coinDelta >= 0 ? '+' : ''}${c.coinDelta}`;
+            return `${idx + 1}. ${c.title}（${pText}，${cText}）`;
+          })
+          .join('\n');
+
+        const eventLine = state.lastRandomEvent
+          ? `\n🎭 最新奇遇（${state.lastRandomEvent.npc}）：${state.lastRandomEvent.title}（${state.lastRandomEvent.impactText}）`
+          : '';
+
+        return [
+          `☀️【吉娃娃生存概率模拟器 · 润宝第 ${state.day} 天】${bankruptTag}`,
+          `📊 存活概率：${state.survivalProb}%（今日 ${pSign}）`,
+          `🦴 狗粮币：${state.coins}（今日 ${cSign}）`,
+          `📖 剧情：${scene.text}${eventLine}`,
+          ``,
+          `👇 群友接龙帮润宝选（回数字或留言）：`,
+          optionLines,
+          ``,
+          `接龙格式：@润宝 我选第 __ 个！`,
+        ].join('\n');
+      }
+
+      function openRelayModal() {
+        dom.relayPreviewText.textContent = buildRelayTemplate();
+        dom.relayModal.classList.remove('hidden');
+        dom.relayModal.classList.add('flex');
+      }
+
+      function copyRelayText() {
+        const text = buildRelayTemplate();
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('已复制润宝接龙文案，快发到微信群吧！');
+        } catch (e) {
+          showToast('请长按文本框内容手动复制');
+        }
+      }
+
+      function renderAll() {
+        const prob = state.survivalProb;
+        const isBankrupt = state.coins < 0;
+        const scene = SCENES[state.sceneIdx] || SCENES[0];
+
+        dom.dayBadge.textContent = `第 ${state.day} 天`;
+        dom.coinValue.textContent = `${state.coins} 狗粮币`;
+        dom.survivalPct.textContent = `${prob}%`;
+        dom.survivalBar.style.width = `${prob}%`;
+
+        const pSign = state.todayProbDelta > 0 ? `+${state.todayProbDelta}%` : `${state.todayProbDelta}%`;
+        dom.todayDeltaBadge.textContent = `今日 ${pSign}`;
+        dom.todayDeltaBadge.className = `rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+          state.todayProbDelta > 0
+            ? 'bg-emerald-100 text-emerald-700'
+            : state.todayProbDelta < 0
+            ? 'bg-rose-100 text-rose-700'
+            : 'bg-amber-100 text-[#6b4423]'
+        }`;
+
+        if (isBankrupt) {
+          dom.bankruptBadge.classList.remove('hidden');
+          dom.coinPill.className = 'inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-100 px-3 py-1 text-xs font-black text-rose-700 shadow-sm tabular-nums';
+          dom.runbaoMouth.setAttribute('d', 'M64 71 Q70 67 76 71');
+          dom.bubbleText.textContent = `润宝：狗粮币只有 ${state.coins} 了…吃土也得把小吉娃娃照顾好！`;
+        } else {
+          dom.bankruptBadge.classList.add('hidden');
+          dom.coinPill.className = 'inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-amber-300/50 px-3 py-1 text-xs font-black text-[#593005] shadow-sm tabular-nums';
+          dom.runbaoMouth.setAttribute('d', 'M64 68 Q70 74 76 68');
+          dom.bubbleText.textContent =
+            prob >= 70
+              ? `润宝：阳光正好，小吉娃娃存活率 ${prob}%，继续稳住！`
+              : prob >= 35
+              ? `润宝：得留心看着小吉娃娃，现在存活率 ${prob}%。`
+              : `润宝：危险！存活率只剩 ${prob}% 了，千万别再乱来！`;
+        }
+
+        if (!state.isAlive || prob <= 25) {
+          dom.survivalPct.className = 'text-3xl font-black text-rose-600 tabular-nums';
+          dom.survivalBar.className = 'h-full rounded-full bg-gradient-to-r from-rose-400 to-orange-400 transition-all duration-300';
+          dom.statusLine.textContent = '警报：小吉娃娃状态堪忧，快帮润宝稳住！';
+          dom.dogMoodEmoji.textContent = '😿';
+          dom.dogMoodText.innerHTML = '有点虚<br/>求照顾';
+          dom.dogMouth.setAttribute('d', 'M65 77 Q68.5 74 72 77');
+        } else if (prob < 60) {
+          dom.survivalPct.className = 'text-3xl font-black text-amber-600 tabular-nums';
+          dom.survivalBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-400 transition-all duration-300';
+          dom.statusLine.textContent = '观察中：幼犬肠胃和体温都需要留意';
+          dom.dogMoodEmoji.textContent = '🐾';
+          dom.dogMoodText.innerHTML = '眨巴眼<br/>等投喂';
+          dom.dogMouth.setAttribute('d', 'M65 75 Q68.5 78 72 75');
+        } else {
+          dom.survivalPct.className = 'text-3xl font-black text-emerald-600 tabular-nums';
+          dom.survivalBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-400 transition-all duration-300';
+          dom.statusLine.textContent = '状态不错：小吉娃娃在笼子里很精神';
+          dom.dogMoodEmoji.textContent = '🐶';
+          dom.dogMoodText.innerHTML = '小机灵<br/>很精神';
+          dom.dogMouth.setAttribute('d', 'M64.5 74.5 Q68.5 79 72.5 74.5');
+        }
+
+        dom.actionCountLabel.textContent = `今日行动: ${state.actionsUsed} / ${MAX_ACTIONS}`;
+        dom.sceneTag.textContent = scene.tag;
+        dom.sceneText.textContent = scene.text;
+
+        if (state.lastFeedback) {
+          dom.feedbackBox.classList.remove('hidden');
+          dom.feedbackTag.textContent = state.lastFeedback.badge;
+          dom.feedbackTag.className = `mr-1.5 inline-block rounded px-1.5 py-0.5 font-extrabold ${
+            state.lastFeedback.positive
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-amber-200/80 text-[#593005]'
+          }`;
+          dom.feedbackMsg.textContent = state.lastFeedback.text;
+        } else {
+          dom.feedbackBox.classList.add('hidden');
+        }
+
+        if (state.lastRandomEvent) {
+          const ev = state.lastRandomEvent;
+          const isReward = ev.type === 'reward';
+          dom.randomEventBox.classList.remove('hidden');
+          dom.randomEventBox.className = `mt-2.5 rounded-xl border px-3 py-2.5 text-xs leading-relaxed animate-cardPop ${
+            isReward
+              ? 'border-emerald-300 bg-emerald-50/90'
+              : 'border-rose-300 bg-rose-50/90'
+          }`;
+          dom.randomEventBadge.textContent = ev.badge;
+          dom.randomEventBadge.className = `rounded px-1.5 py-0.5 text-[10px] font-black ${
+            isReward ? 'bg-emerald-200/80 text-emerald-900' : 'bg-rose-200/80 text-rose-900'
+          }`;
+          dom.randomEventImpact.textContent = ev.impactText;
+          dom.randomEventImpact.className = `text-[11px] font-extrabold tabular-nums ${
+            isReward ? 'text-emerald-700' : 'text-rose-700'
+          }`;
+          dom.randomEventMsg.textContent = ev.msg;
+        } else {
+          dom.randomEventBox.classList.add('hidden');
+        }
+
+        const outOfActions = state.actionsUsed >= MAX_ACTIONS || !state.isAlive;
+        dom.choiceStatusHint.textContent = !state.isAlive
+          ? '本局已结束'
+          : outOfActions
+          ? '今日行动已满，可睡前结算'
+          : '点击卡片立即生效';
+
+        dom.choicesList.innerHTML = '';
+        state.choices.forEach((choice, idx) => {
+          const lockedByCoins = choice.requiresCoins && isBankrupt;
+          const disabled = choice.used || outOfActions || lockedByCoins;
+
+          let probDisplay = '';
+          let coinDisplay = '';
+
+          if (choice.used) {
+            probDisplay = `${choice.actualProbDelta > 0 ? '+' : ''}${choice.actualProbDelta}%`;
+            coinDisplay = `${choice.actualCoinDelta > 0 ? '+' : ''}${choice.actualCoinDelta}币`;
+          } else if (choice.isGamble) {
+            probDisplay = `${choice.winProbDelta > 0 ? '+' : ''}${choice.winProbDelta}%/${choice.loseProbDelta}%`;
+            coinDisplay = `${choice.winCoinDelta >= 0 ? '+' : ''}${choice.winCoinDelta}/${choice.loseCoinDelta}币`;
+          } else {
+            probDisplay = `${choice.probDelta > 0 ? '+' : ''}${choice.probDelta}%`;
+            coinDisplay = `${choice.coinDelta > 0 ? '+' : ''}${choice.coinDelta}币`;
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = disabled;
+          btn.className = `w-full rounded-2xl border p-3.5 text-left transition-all ${
+            choice.used
+              ? 'border-amber-200/60 bg-amber-50/60 opacity-60 cursor-default'
+              : lockedByCoins
+              ? 'border-rose-200 bg-rose-50/60 opacity-60 cursor-not-allowed'
+              : disabled
+              ? 'border-amber-200/50 bg-amber-50/50 opacity-55 cursor-not-allowed'
+              : 'border-amber-200/90 bg-white hover:border-amber-400 hover:bg-[#fff9eb] active:scale-[0.99] shadow-sm'
+          }`;
+
+          const badgeCls =
+            choice.category === 'safe'
+              ? 'bg-emerald-100 text-emerald-800 ring-emerald-300'
+              : choice.category === 'economy'
+              ? 'bg-amber-100 text-amber-900 ring-amber-300'
+              : 'bg-orange-100 text-orange-900 ring-orange-300';
+
+          btn.innerHTML = `
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="rounded px-1.5 py-0.5 text-[10px] font-extrabold ring-1 ring-inset ${badgeCls}">
+                    #${idx + 1} ${choice.badge}
+                  </span>
+                  ${choice.used ? '<span class="text-[10px] font-bold text-[#8a6543]">· 已执行</span>' : ''}
+                  ${lockedByCoins ? '<span class="text-[10px] font-bold text-rose-600">· 吃土买不起</span>' : ''}
+                </div>
+                <div class="mt-1.5 text-sm font-extrabold text-[#3a2718] leading-snug">${choice.title}</div>
+                <p class="mt-0.5 text-xs text-[#6e4c2c] leading-relaxed">${choice.desc}</p>
+              </div>
+              <div class="shrink-0 text-right tabular-nums space-y-0.5">
+                <span class="block text-[11px] font-black ${
+                  choice.isGamble
+                    ? 'text-orange-600'
+                    : (choice.actualProbDelta ?? choice.probDelta) >= 0
+                    ? 'text-emerald-600'
+                    : 'text-rose-600'
+                }">${probDisplay}</span>
+                <span class="block text-[11px] font-bold ${
+                  (choice.actualCoinDelta ?? choice.coinDelta) >= 0 ? 'text-amber-700' : 'text-rose-600'
+                }">${coinDisplay}</span>
+              </div>
+            </div>
+          `;
+
+          btn.addEventListener('click', () => handleActionClick(choice.uid));
+          dom.choicesList.appendChild(btn);
+        });
+
+        dom.diaryTotal.textContent = `${state.diary.length} 条`;
+        if (state.diary.length === 0) {
+          dom.diaryList.innerHTML = `<p class="py-2 text-center text-[11px] text-[#9b7857]">帮润宝挑一个行动，养狗日记就会开始记录啦。</p>`;
+        } else {
+          dom.diaryList.innerHTML = state.diary
+            .slice(0, 6)
+            .map(
+              (item) => `
+              <div class="flex items-start gap-2 rounded-xl border border-amber-200/70 bg-white px-2.5 py-2 text-[11px]">
+                <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-[#663d14] tabular-nums">D${item.day}</span>
+                <span class="${item.positive ? 'text-[#462c15]' : 'text-rose-700 font-semibold'} leading-snug">${item.text}</span>
+              </div>
+            `
+            )
+            .join('');
+        }
+
+        if (!state.isAlive) {
+          dom.settleNightBtn.textContent = '🔄 本局已结束 · 点击重新开始';
+          dom.settleNightBtn.className =
+            'w-full rounded-2xl bg-gradient-to-r from-rose-300 via-amber-300 to-orange-300 px-4 py-3.5 text-sm font-black text-[#4a1d0d] shadow-md transition hover:brightness-105 active:scale-[0.99]';
+        } else {
+          dom.settleNightBtn.textContent = `🌙 睡前存活检定（进入第 ${state.day + 1} 天）`;
+          dom.settleNightBtn.className =
+            'w-full rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 px-4 py-3.5 text-sm font-black text-[#3b1d04] shadow-md shadow-amber-400/30 transition hover:brightness-105 active:scale-[0.99]';
+        }
+      }
+
+      // 事件绑定
+      dom.settleNightBtn.addEventListener('click', handleNightSettle);
+      dom.restartBtn.addEventListener('click', resetGame);
+      dom.copyRelayBtn.addEventListener('click', openRelayModal);
+      dom.nightModalCopyBtn.addEventListener('click', () => {
+        dom.nightModal.classList.add('hidden');
+        dom.nightModal.classList.remove('flex');
+        openRelayModal();
+      });
+      dom.nightModalNextBtn.addEventListener('click', () => {
+        dom.nightModal.classList.add('hidden');
+        dom.nightModal.classList.remove('flex');
+        if (!state.isAlive) {
+          resetGame();
+        }
+      });
+      dom.closeRelayBtn.addEventListener('click', () => {
+        dom.relayModal.classList.add('hidden');
+        dom.relayModal.classList.remove('flex');
+      });
+      dom.confirmCopyRelayBtn.addEventListener('click', () => {
+        copyRelayText();
+        dom.relayModal.classList.add('hidden');
+        dom.relayModal.classList.remove('flex');
+      });
+
+      // 初始化启动
+      if (!loadState()) {
+        state = createFreshState();
+        startDay(1, true);
+      } else if (!Array.isArray(state.choices) || state.choices.length === 0) {
+        startDay(state.day || 1, false);
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
